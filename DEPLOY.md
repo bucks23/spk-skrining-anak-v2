@@ -3,10 +3,10 @@
 Panduan lengkap kedua sistem ada di repo SILKABK: `DEPLOY.md`
 (`bucks23/SILKABK`, branch `testing-deploy`). Ringkasnya:
 
-- `docker-compose.yml` di root = **produksi** (db + backend PHP-FPM + frontend Nginx),
+- `docker-compose.yml` di root = **produksi** (db + app: PHP-FPM + Nginx dalam 1 container, `serversideup/php`),
   semua image di-build dari repo, tanpa bind mount dan tanpa file `.env` wajib.
 - `compose.dev.yaml` = pengembangan (artisan serve): `docker compose -f compose.dev.yaml up -d`
-- Port host: frontend **8810** (HTTP, tujuan reverse proxy), backend **8809** (FastCGI).
+- Port host: app **8810** (HTTP, tujuan reverse proxy).
 - Tersambung ke SILKABK lewat jaringan Docker **`uptd-network`** yang dibuat stack SILKABK.
   **Deploy SILKABK lebih dulu.**
 
@@ -21,8 +21,8 @@ SILKABK_SSO_SECRET=...            # = SPK_SKRINING_SSO_SECRET di stack SILKABK
 SILKABK_DB_PASSWORD=...           # = SPK_READER_PASSWORD di stack SILKABK
 ```
 
-Opsional (default): `DB_DATABASE=spk_uptd`, `DB_USERNAME=spk_user`, `FRONTEND_PORT=8810`,
-`BACKEND_PORT=8809`, `SESSION_SECURE_COOKIE=true`, `APP_DEBUG=false`, `UPTD_NETWORK=uptd-network`.
+Opsional (default): `DB_DATABASE=spk_uptd`, `DB_USERNAME=spk_user`, `APP_PORT=8810`,
+`RUN_MIGRATIONS=true`, `SILKABK_SYNC_ON_START=true`, `SESSION_SECURE_COOKIE=true`, `APP_DEBUG=false`, `UPTD_NETWORK=uptd-network`.
 
 ## Portainer
 
@@ -38,7 +38,7 @@ cp .env.example .env && nano .env
 docker compose up -d --build
 ```
 
-Saat pertama kali, `db` me-restore `Database_UPTD_BLK-ABK.sql`. Setiap start, backend menjalankan
-migration lalu `php artisan silkabk:sync` (pasien & akun wali dari SILKABK).
+Saat pertama kali, `db` me-restore `Database_UPTD_BLK-ABK.sql`. Setiap start, app menjalankan
+migration, cache config/route/view, lalu `php artisan silkabk:sync` (pasien & akun wali dari SILKABK).
 
 Reverse proxy: `spk.domain.id` → `http://<ip-server>:8810` (host harus beda dari SILKABK).

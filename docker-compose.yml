@@ -10,8 +10,10 @@
 #  Service:
 #    db        PostgreSQL. Saat pertama kali otomatis me-restore
 #              Database_UPTD_BLK-ABK.sql.
-#    backend   Laravel (PHP-FPM)              -> 127.0.0.1:${BACKEND_PORT}  (FastCGI)
-#    frontend  Nginx (hasil build Vue + PHP)  -> ${FRONTEND_PORT}          (HTTP)
+#    app       Laravel + Vue, PHP-FPM + Nginx dalam 1 container
+#              (serversideup/php)             -> ${APP_PORT}  (HTTP)
+#              Setiap start: migration, cache config/route/view, lalu
+#              sinkron SILKABK (php artisan silkabk:sync).
 #
 #  Terhubung ke SILKABK lewat jaringan Docker "uptd-network" (dibuat stack
 #  SILKABK): membaca database SILKABK di host "silkabk-db" dan menerima login
@@ -42,11 +44,10 @@ services:
       retries: 60
       start_period: 30s
 
-  backend:
+  app:
     build:
       context: .
       dockerfile: docker/production/Dockerfile
-      target: backend
     pull_policy: build
     restart: unless-stopped
     depends_on:
@@ -81,29 +82,24 @@ services:
       SILKABK_DB_DATABASE: ${SILKABK_DB_DATABASE:-ta_bismillah}
       SILKABK_DB_USERNAME: ${SILKABK_DB_USERNAME:-spk_reader}
       SILKABK_DB_PASSWORD: ${SILKABK_DB_PASSWORD:?isi SILKABK_DB_PASSWORD}
-      # Port PHP-FPM
-      FPM_PORT: ${BACKEND_PORT:-8809}
+      SILKABK_SYNC_ON_START: ${SILKABK_SYNC_ON_START:-true}
+      # Otomatisasi Laravel bawaan image serversideup saat start
+      AUTORUN_ENABLED: "true"
+      AUTORUN_LARAVEL_MIGRATION: ${RUN_MIGRATIONS:-true}
+      AUTORUN_LARAVEL_STORAGE_LINK: "true"
+      # Setelan PHP
+      PHP_OPCACHE_ENABLE: "1"
+      PHP_MEMORY_LIMIT: 256M
+      PHP_UPLOAD_MAX_FILE_SIZE: 20M
+      PHP_POST_MAX_SIZE: 20M
+      PHP_MAX_EXECUTION_TIME: "120"
     ports:
-      - "${BACKEND_BIND:-127.0.0.1}:${BACKEND_PORT:-8809}:${BACKEND_PORT:-8809}"
+      - "${APP_BIND:-0.0.0.0}:${APP_PORT:-8810}:8080"
     volumes:
       - storage:/var/www/html/storage
     networks:
       - default
       - uptd
-
-  frontend:
-    build:
-      context: .
-      dockerfile: docker/production/Dockerfile
-      target: frontend
-    pull_policy: build
-    restart: unless-stopped
-    depends_on:
-      - backend
-    environment:
-      PHP_FPM_HOST: backend:${BACKEND_PORT:-8809}
-    ports:
-      - "${FRONTEND_BIND:-0.0.0.0}:${FRONTEND_PORT:-8810}:80"
 
 volumes:
   db-data:
